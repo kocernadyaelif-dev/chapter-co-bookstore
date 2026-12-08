@@ -1,0 +1,19 @@
+{
+  "result": "PASS",
+  "checkedAt": "2026-12-08T20:37:32.200706+00:00",
+  "sourceCommit": "82e21aebbc7ffa2f1336d5755ae2650384213eee",
+  "sourceTree": "30cd45d389fc1cbabfe63e6c51d6310eb1f58827",
+  "platform": "linux",
+  "python": "3.12.16",
+  "command": "python app.py",
+  "packageInstallCommands": 0,
+  "databaseSetupCommands": 0,
+  "checks": [
+    "Source archive includes startup files, SQL and static assets; excludes local database and dependencies",
+    "python app.py starts on the default port and creates data/shop.sqlite3 without setup commands",
+    "HTML, JavaScript, CSS, cover asset and twelve seeded products are served",
+    "Guest checkout stores a EUR 37.80 order for two copies and clears the cart",
+    "Restart preserves the owned order and reduced stock with the same guest cookie"
+  ],
+  "limitations": "Local Linux clean-source check; not a public deployment or a full accessibility audit."
+}

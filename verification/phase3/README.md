@@ -67,6 +67,13 @@ press Tab. At the seeded price, the total becomes EUR 37.80. Focus stays on Keep
 exploring; the next Tab reaches Continue to checkout. Also try Shift+Tab, changing
 quantity with an arrow key, and removing the final product using Space.
 
-The user's Windows/browser check remains to be confirmed after pulling this
-branch. These targeted regressions do not establish full WCAG compliance.
-Screen-reader, contrast and wider accessibility review remain separate next steps.
+Subsequent user-reported Windows keyboard and Narrator checks are recorded in
+[manual-review.md](manual-review.md). These targeted regressions and limited manual
+checks do not establish full WCAG compliance. Contrast and wider accessibility
+review remain separate next steps.
+
+A clean source archive was also started using `python app.py`, with no package
+installation or database setup command. It created the default database, served
+the seeded catalogue, completed a guest order and preserved the order/stock after
+restart. See [setup-results.json](setup-results.json) for the tested source revision,
+platform and individual checks.

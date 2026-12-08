@@ -49,8 +49,9 @@ the form can complete an order.
 Browser checks used headless Chromium 158.0.8127.0 on Linux and disposable
 databases. The existing suites ran in a temporary source copy, preserving the
 earlier Phase 2 and keyboard-milestone records. These checks do not replace a
-screen-reader audit. The whitespace fix still needs confirmation in the user's
-Windows/browser environment after updating the branch.
+screen-reader audit. The user subsequently confirmed that the whitespace issue
+was resolved after updating and restarting the Windows application; see the
+[manual review](../manual-review.md).
 
 ## Manual reproduction
 
