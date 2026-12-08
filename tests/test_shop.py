@@ -114,6 +114,45 @@ class ShopTests(unittest.TestCase):
             self.assertEqual(self.client.checkout(**changes)[0],400)
         self.assertEqual(self.client.request('/api/cart')[1]['count'],1)
 
+    def test_checkout_accepts_full_names_and_unicode(self):
+        for index,name in enumerate(('Demo Reader', 'Örnek İsim Soyisim', "Anne-Marie O'Connor")):
+            with self.subTest(name=name):
+                self.client.add()
+                status,order,_=self.client.checkout(customer_name=name,idempotency_key=f'name-example-key-{index}')
+                self.assertEqual(status,201)
+                self.assertEqual(order['customer_name'],name)
+
+    def test_checkout_trims_surrounding_whitespace_before_validation(self):
+        self.client.add()
+        fields={'customer_name':'\t  Demo Reader  \t','email':'\t reader@example.test \t',
+                'address':'\t 12 Fiction Lane \t','city':'\t Sample Town \t',
+                'postal_code':'\t 12345 \t','idempotency_key':'\t checkout-whitespace-key \t'}
+        status,order,_=self.client.checkout(**fields)
+        self.assertEqual(status,201)
+        for field in ('customer_name','email','address','city','postal_code'):
+            self.assertEqual(order[field],fields[field].strip())
+        stored=self.client.request('/api/orders/'+order['id'])[1]
+        self.assertEqual(stored['customer_name'],'Demo Reader')
+        self.assertEqual(stored['address'],'12 Fiction Lane')
+        status,retry,_=self.client.checkout(idempotency_key='checkout-whitespace-key')
+        self.assertEqual(status,200)
+        self.assertEqual(retry['id'],order['id'])
+
+    def test_checkout_rejects_whitespace_only_fields_without_changing_cart(self):
+        self.client.add()
+        for field in ('customer_name','email','address','city','postal_code','idempotency_key'):
+            with self.subTest(field=field):
+                self.assertEqual(self.client.checkout(**{field:' \t '})[0],400)
+        self.assertEqual(self.client.request('/api/cart')[1]['count'],1)
+
+    def test_checkout_rejects_embedded_control_characters(self):
+        self.client.add()
+        for field,value in (('customer_name','Demo\tReader'),('customer_name','Demo\x00Reader'),
+                            ('address','12\nFiction Lane'),('address','12\x1fFiction Lane')):
+            with self.subTest(field=field,value=value):
+                self.assertEqual(self.client.checkout(**{field:value})[0],400)
+        self.assertEqual(self.client.request('/api/cart')[1]['count'],1)
+
     def test_server_ignores_forged_price_and_total(self):
         self.client.add(1,2)
         status,order,_=self.client.checkout(total_cents=1,price_cents=1)
