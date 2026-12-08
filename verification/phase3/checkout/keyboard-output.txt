@@ -1,0 +1,9 @@
+PASS Tab continues from the next cart link after a quantity refresh
+PASS Shift+Tab retains the previous cart control after a quantity refresh
+PASS Arrow-key quantity changes retain focus in the quantity input
+PASS A rejected quantity restores the value without restarting keyboard navigation
+PASS Removing a book by keyboard moves focus to the remaining cart controls
+PASS Removing the last book focuses the empty-cart action
+PASS A delayed cart refresh preserves the latest focus chosen in the header
+PASS A delayed cart write cannot steal focus from the new checkout form
+8 keyboard scenarios passed.

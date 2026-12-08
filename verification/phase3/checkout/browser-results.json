@@ -1,0 +1,12 @@
+{
+  "result": "PASS",
+  "checkedAt": "2026-12-08T20:25:46.815Z",
+  "browser": "158.0.8127.0",
+  "checks": [
+    "Full names and ordinary surrounding spaces complete checkout",
+    "Pasted leading and trailing tabs are trimmed and stored without padding",
+    "Whitespace-only names are rejected and a corrected form can be retried",
+    "Native email and consent validation stop submission before the API"
+  ],
+  "pageErrors": []
+}

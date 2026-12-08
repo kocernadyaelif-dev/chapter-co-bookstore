@@ -2,7 +2,9 @@
   "name": "chapter-co-verification",
   "private": true,
   "scripts": {
-    "test:browser": "node tests/guest_flow.mjs"
+    "test:browser": "node tests/guest_flow.mjs",
+    "test:keyboard": "node tests/keyboard_flow.mjs",
+    "test:checkout": "node tests/checkout_validation.mjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"
