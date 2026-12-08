@@ -41,16 +41,34 @@ function updateBadge(cart) {
   badge.textContent = cart.count;
   badge.setAttribute('aria-label', `${cart.count} books in bag`);
 }
-function setPage(html, version, title) {
+function rememberCartFocus() {
+  const active = document.activeElement;
+  if (!main.contains(active) || active === main) return null;
+  const controls = [...main.querySelectorAll('a[href],button,input,select')];
+  return { id: active.id, index: controls.indexOf(active) };
+}
+function restoreCartFocus(previous) {
+  if (!previous) return;
+  const controls = [...main.querySelectorAll('a[href],button,input,select')];
+  const sameControl = previous.id && document.getElementById(previous.id);
+  // A deleted row has no matching control. Continue at the nearest remaining one.
+  const target = sameControl || controls[Math.min(previous.index, controls.length - 1)] || main;
+  target.focus({ preventScroll: true });
+}
+function setPage(html, version, title, preserveCartFocus = false) {
   if (version !== renderVersion) return false;
+  // Capture immediately before replacing the DOM, after any pending requests.
+  // A user who moved into the header keeps that focus instead of being pulled back.
+  const previous = preserveCartFocus ? rememberCartFocus() : null;
   main.innerHTML = html;
   document.title = `${title} | Chapter & Co.`;
+  restoreCartFocus(previous);
   return true;
 }
 function crumbs(name) { return `<div class="breadcrumb"><a href="#catalog">The collection</a> / ${escapeHTML(name)}</div>`; }
 function emptyPage(title, message) { return `<div class="wrap empty"><h1>${escapeHTML(title)}</h1><p>${escapeHTML(message)}</p><a href="#catalog" class="button">Explore the collection</a></div>`; }
 function summary(cart, action = true) {
-  return `<aside class="summary" aria-label="Order summary"><h2>Order summary</h2><div class="sum-row"><span>Books (${cart.count})</span><span>${money(cart.total_cents)}</span></div><div class="sum-row"><span>Demo delivery</span><span>Free</span></div><div class="sum-row sum-total"><span>Total</span><span>${money(cart.total_cents)}</span></div>${action ? '<a class="button" href="#checkout">Continue to checkout <span aria-hidden="true">→</span></a>' : ''}<p class="small">A simulated purchase. No payment will be taken.</p></aside>`;
+  return `<aside class="summary" aria-label="Order summary"><h2>Order summary</h2><div class="sum-row"><span>Books (${cart.count})</span><span>${money(cart.total_cents)}</span></div><div class="sum-row"><span>Demo delivery</span><span>Free</span></div><div class="sum-row sum-total"><span>Total</span><span>${money(cart.total_cents)}</span></div>${action ? '<a id="checkout-link" class="button" href="#checkout">Continue to checkout <span aria-hidden="true">→</span></a>' : ''}<p class="small">A simulated purchase. No payment will be taken.</p></aside>`;
 }
 function card(book) {
   return `<article class="book-card"><a class="book-visual" href="#product/${book.id}" aria-label="View ${escapeHTML(book.title)}"><img src="${escapeHTML(book.image)}" alt="${escapeHTML(book.title)} book cover" width="144" height="206" loading="lazy">${!book.stock ? '<span class="stock-label">Out of stock</span>' : ''}</a><p class="category">${escapeHTML(book.category)}</p><h3><a href="#product/${book.id}">${escapeHTML(book.title)}</a></h3><p class="author">${escapeHTML(book.author)}</p><div class="card-bottom"><span class="price">${money(book.price_cents)}</span><button class="quick-add" data-add="${book.id}" ${!book.stock ? 'disabled' : ''} aria-label="Add ${escapeHTML(book.title)} to bag">${book.stock ? 'Add to bag +' : 'Unavailable'}</button></div></article>`;
@@ -84,22 +102,28 @@ async function addBook(id, quantity, button) {
   catch (error) { notify(error.message,true); }
   finally { button.disabled = false; }
 }
-async function cartPage(version) {
+async function cartPage(version, preserveFocus = false) {
   const cart = await readCart();
   if (version !== renderVersion) return;
   updateBadge(cart);
-  if (!cart.items.length) return setPage(emptyPage('Your bag is waiting.', 'A good story is only a browse away.'), version, 'Your bag');
-  setPage(`<div class="wrap"><div class="page-heading"><p class="eyebrow">A few good choices</p><h1>Your book bag</h1><p>${cart.count} ${cart.count === 1 ? 'book' : 'books'}, ready for a new home.</p></div><div class="two-col"><section aria-label="Books in your bag">${cart.items.map(item => `<article class="cart-row"><a href="#product/${item.id}"><img src="${escapeHTML(item.image)}" alt="${escapeHTML(item.title)} cover"></a><div><h3><a href="#product/${item.id}">${escapeHTML(item.title)}</a></h3><p class="small">${escapeHTML(item.author)}</p><p class="small">${money(item.price_cents)} each</p><button class="remove" data-remove="${item.id}" aria-label="Remove ${escapeHTML(item.title)}">Remove</button></div><div class="field"><label for="qty-${item.id}">Quantity</label><input id="qty-${item.id}" data-quantity="${item.id}" type="number" min="1" max="${Math.min(item.stock,99) || 1}" value="${item.quantity}" aria-label="Quantity for ${escapeHTML(item.title)}"></div><div class="line-total">${money(item.subtotal_cents)}</div></article>`).join('')}<p><a class="small" href="#catalog">← Keep exploring</a></p></section>${summary(cart)}</div></div>`, version, 'Your bag');
+  if (!cart.items.length) return setPage(emptyPage('Your bag is waiting.', 'A good story is only a browse away.'), version, 'Your bag', preserveFocus);
+  setPage(`<div class="wrap"><div class="page-heading"><p class="eyebrow">A few good choices</p><h1>Your book bag</h1><p>${cart.count} ${cart.count === 1 ? 'book' : 'books'}, ready for a new home.</p></div><div class="two-col"><section aria-label="Books in your bag">${cart.items.map(item => `<article class="cart-row"><a id="cover-${item.id}" href="#product/${item.id}"><img src="${escapeHTML(item.image)}" alt="${escapeHTML(item.title)} cover"></a><div><h3><a id="title-${item.id}" href="#product/${item.id}">${escapeHTML(item.title)}</a></h3><p class="small">${escapeHTML(item.author)}</p><p class="small">${money(item.price_cents)} each</p><button id="remove-${item.id}" class="remove" data-remove="${item.id}" aria-label="Remove ${escapeHTML(item.title)}">Remove</button></div><div class="field"><label for="qty-${item.id}">Quantity</label><input id="qty-${item.id}" data-quantity="${item.id}" type="number" min="1" max="${Math.min(item.stock,99) || 1}" value="${item.quantity}" aria-label="Quantity for ${escapeHTML(item.title)}"></div><div class="line-total">${money(item.subtotal_cents)}</div></article>`).join('')}<p><a id="keep-exploring" class="small" href="#catalog">← Keep exploring</a></p></section>${summary(cart)}</div></div>`, version, 'Your bag', preserveFocus);
   main.querySelectorAll('[data-remove]').forEach(button => button.addEventListener('click', () => changeCart(`/api/cart/${button.dataset.remove}`, 'DELETE', undefined, button)));
   main.querySelectorAll('[data-quantity]').forEach(input => input.addEventListener('change', () => changeCart(`/api/cart/${input.dataset.quantity}`, 'PATCH', { quantity: Number(input.value) }, input)));
 }
 async function changeCart(path, method, body, control) {
   const version = renderVersion;
-  control.disabled = true;
+  const removing = method === 'DELETE';
+  if (removing && control.getAttribute('aria-disabled') === 'true') return;
+  // Native disabled controls drop keyboard focus. Keep them focusable while busy;
+  // guard repeated removal and let quantity writes use the existing request queue.
+  control.setAttribute('aria-busy', 'true');
+  if (removing) control.setAttribute('aria-disabled', 'true');
   try { updateBadge(await writeCart(path,method,body)); notify('Your bag has been updated.'); }
   catch (error) { notify(error.message,true); }
   finally {
-    control.disabled = false;
+    control.removeAttribute('aria-busy');
+    if (removing) control.removeAttribute('aria-disabled');
     // Do not replace a new checkout form after the guest has left the cart.
     if (version === renderVersion) await render(false);
   }
@@ -144,7 +168,7 @@ async function render(scroll = true) {
   try {
     if (route === 'catalog') await catalog(version);
     else if (/^product\/\d+$/.test(route)) await detail(route.split('/')[1],version);
-    else if (route === 'cart') await cartPage(version);
+    else if (route === 'cart') await cartPage(version, !scroll);
     else if (route === 'checkout') await checkout(version);
     else if (route.startsWith('order/')) await confirmation(route.split('/')[1],version);
     else if (route === 'story') setPage('<div class="wrap"><article class="story"><p class="eyebrow">The story behind the shelves</p><h1>A small bookshop.<br>A world of possibilities.</h1><p>Chapter & Co. is a fictional independent bookstore, created around the simple pleasure of finding a book you did not know you needed.</p><p>Our collection brings together stories, design, nature and slow journeys. Each title and cover belongs to this student prototype, made to demonstrate browsing, a book bag and a simulated guest checkout.</p><p>Try the experience, use fictional details at checkout, and find your next chapter.</p><a class="button" href="#catalog">Explore the collection</a></article></div>',version,'Our story');
