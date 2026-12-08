@@ -94,9 +94,14 @@ def validate_customer(data):
     result = {}
     for name, (lo, hi) in limits.items():
         value = data.get(name)
-        if not isinstance(value, str) or not lo <= len(value.strip()) <= hi or any(ord(c) < 32 for c in value):
+        if not isinstance(value, str):
             raise APIError(400, f'{name.replace("_", " ").capitalize()} is missing or invalid.')
-        result[name] = value.strip()
+        # Clipboard padding may contain tabs. Trim surrounding whitespace before
+        # validating, while still rejecting control characters inside the value.
+        value = value.strip()
+        if not lo <= len(value) <= hi or any(ord(c) < 32 for c in value):
+            raise APIError(400, f'{name.replace("_", " ").capitalize()} is missing or invalid.')
+        result[name] = value
     if not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', result['email']):
         raise APIError(400, 'Enter a valid email address.')
     if not re.fullmatch(r'[A-Za-z0-9 -]+', result['postal_code']):

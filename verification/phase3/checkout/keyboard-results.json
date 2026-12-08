@@ -1,0 +1,18 @@
+{
+  "result": "PASS",
+  "checkedAt": "2026-12-08T20:26:04.095Z",
+  "browser": "158.0.8127.0",
+  "viewport": "1280x900",
+  "checks": [
+    "Tab continues from the next cart link after a quantity refresh",
+    "Shift+Tab retains the previous cart control after a quantity refresh",
+    "Arrow-key quantity changes retain focus in the quantity input",
+    "A rejected quantity restores the value without restarting keyboard navigation",
+    "Removing a book by keyboard moves focus to the remaining cart controls",
+    "Removing the last book focuses the empty-cart action",
+    "A delayed cart refresh preserves the latest focus chosen in the header",
+    "A delayed cart write cannot steal focus from the new checkout form"
+  ],
+  "pageErrors": [],
+  "limitation": "Targeted keyboard regressions; not a full accessibility or screen-reader audit."
+}

@@ -98,6 +98,10 @@ The cart and checkout follow these rules:
 4. **Successful checkout is atomic.** One database transaction stores the order and its items, reduces stock and clears the guest cart. If it fails, these changes are rolled back together.
 5. **Retries do not create duplicate orders.** A unique `(session_id, idempotency_key)` identifies a checkout attempt. Reusing that key in the same session returns the existing order after a successful commit.
 
+Customer fields are trimmed before server-side validation. Ordinary spaces within
+names and addresses are preserved; surrounding whitespace, including pasted tabs,
+is removed. Whitespace-only fields and embedded control characters remain invalid.
+
 ## Try the main flow
 
 Start with an empty cart and seeded product data:
@@ -151,7 +155,7 @@ From the project folder, run:
 python -m unittest discover -s tests -v
 ```
 
-Use `python3` instead of `python` where required. The suite contains 24 integration tests using isolated temporary databases. Cases cover duplicate additions, quantity edits, session isolation, forged client prices, order ownership, persistence, price snapshots, checkout rollback, idempotent retries and competing purchases of the last copy. Run the suite against the version being assessed to obtain its current result.
+Use `python3` instead of `python` where required. The suite contains 28 integration tests using isolated temporary databases. Cases cover duplicate additions, quantity edits, session isolation, forged client prices, order ownership, persistence, price snapshots, checkout rollback, idempotent retries, competing purchases of the last copy and checkout input normalization. Run the suite against the version being assessed to obtain its current result.
 
 Optional browser verification (Node.js is needed only for these tests):
 
@@ -183,6 +187,17 @@ They use an isolated temporary database. Results are saved in
 suite, not a complete accessibility or screen-reader audit. See
 [Phase 3 keyboard review](verification/phase3/README.md) for the defect, changes and
 recorded verification.
+
+Checkout validation can be checked separately:
+
+```sh
+npm run test:checkout
+```
+
+These four browser scenarios check full names, pasted whitespace, rejection and
+retry of whitespace-only names, and native email/consent validation. They use a
+temporary database and save results in `verification/phase3/checkout/`.
+See the [checkout validation review](verification/phase3/checkout/README.md).
 
 To inspect saved order items without printing customer contact details:
 

@@ -1,0 +1,5 @@
+PASS Full names and ordinary surrounding spaces complete checkout
+PASS Pasted leading and trailing tabs are trimmed and stored without padding
+PASS Whitespace-only names are rejected and a corrected form can be retried
+PASS Native email and consent validation stop submission before the API
+4 checkout validation scenarios passed.
