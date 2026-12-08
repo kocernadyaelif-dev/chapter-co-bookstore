@@ -1,0 +1,13 @@
+.git
+.github
+.env
+.venv
+node_modules
+__pycache__
+**/__pycache__
+*.pyc
+data
+verification
+tests
+docs
+deploy

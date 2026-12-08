@@ -1,0 +1,15 @@
+services:
+  shop:
+    image: ${IMAGE_REF:?Set the tested image reference}
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8081}:8000"
+    volumes:
+      - shop-data:/data
+    restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+volumes:
+  shop-data:

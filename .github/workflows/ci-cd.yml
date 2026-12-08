@@ -1,0 +1,155 @@
+name: Bookstore CI and container delivery
+
+on:
+  push:
+    branches: [main, devops/task1-ci-cd]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bookstore-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Source and browser quality gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked browser dependencies
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Syntax and integration tests
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p verification/devops
+          python -m compileall -q app.py db.py deploy tests
+          python -m unittest discover -s tests -v 2>&1 | tee verification/devops/integration.log
+      - name: Browser, keyboard and checkout regression tests
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:browser 2>&1 | tee verification/devops/browser.log
+          npm run test:keyboard 2>&1 | tee verification/devops/keyboard.log
+          npm run test:checkout 2>&1 | tee verification/devops/checkout.log
+          cp verification/browser-results.json verification/devops/browser-results.json
+          cp verification/phase3/keyboard-results.json verification/devops/keyboard-results.json
+          cp verification/phase3/checkout/browser-results.json verification/devops/checkout-results.json
+      - name: Preserve quality evidence even after failure
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: quality-evidence-${{ github.run_id }}
+          path: verification/devops/
+          retention-days: 30
+
+  staging:
+    name: Build once, publish and exercise staging
+    needs: checks
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: staging
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Build release image from a recorded base digest
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p verification/devops/staging
+          docker pull python:3.11-slim
+          base=$(docker image inspect python:3.11-slim --format '{{index .RepoDigests 0}}')
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}"
+          printf '%s\n' "$base" > verification/devops/staging/base-image.txt
+          docker build --build-arg BASE_IMAGE="$base" --build-arg APP_REVISION="$GITHUB_SHA" --tag "$image" . 2>&1 | tee verification/devops/staging/build.log
+          printf 'BUILT_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
+      - name: Verify the packaged application before publication
+        shell: bash
+        run: |
+          set -euo pipefail
+          python deploy/demo.py --image "$BUILT_IMAGE" --environment staging --exercise-recovery --output verification/devops/staging
+      - name: Capture actual container application screenshots
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          node tests/deployed_screenshots.mjs http://127.0.0.1:8081 verification/devops/staging
+      - name: Publish the tested image to the container registry
+        id: publish
+        shell: bash
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$BUILT_IMAGE" 2>&1 | tee verification/devops/staging/publish.log
+          immutable=$(docker image inspect "$BUILT_IMAGE" --format '{{index .RepoDigests 0}}')
+          printf '%s\n' "$immutable" > verification/devops/staging/published-image.txt
+          printf 'image=%s\n' "$immutable" >> "$GITHUB_OUTPUT"
+      - name: Preserve deployment evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: staging-evidence-${{ github.run_id }}
+          path: verification/devops/staging/
+          retention-days: 30
+
+  production:
+    name: Approved promotion of the same image
+    needs: staging
+    # Production is not eligible until an explicit release commit is requested.
+    # The production-demo environment must additionally require its named reviewer.
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, '[release-approved]')
+    environment: production-demo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - name: Pull and deploy exactly the staged registry digest
+        shell: bash
+        env:
+          IMAGE_REF: ${{ needs.staging.outputs.image }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p verification/devops/production
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker pull "$IMAGE_REF"
+          python deploy/demo.py --image "$IMAGE_REF" --environment production-demo --port 8082 --output verification/devops/production
+      - name: Preserve promotion evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: production-evidence-${{ github.run_id }}
+          path: verification/devops/production/
+          retention-days: 30
