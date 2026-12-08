@@ -1,0 +1,4 @@
+# Derived image used only for the controlled rollback test.
+ARG BASE_RELEASE
+FROM ${BASE_RELEASE}
+CMD ["python", "-c", "raise SystemExit(23)"]

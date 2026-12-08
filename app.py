@@ -205,7 +205,24 @@ def create_app(database=None):
                    ('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")]
         path, method = env.get('PATH_INFO','/'), env.get('REQUEST_METHOD','GET')
         status = 200
-        if path.startswith('/api/'):
+        if path == '/healthz':
+            if method != 'GET':
+                status, payload = 405, {'status': 'method_not_allowed'}
+            else:
+                db = None
+                try:
+                    db = connect(database)
+                    db.execute('SELECT id FROM products LIMIT 1').fetchone()
+                    payload = {'status': 'ok', 'revision': os.environ.get('APP_REVISION', 'local')}
+                except Exception:
+                    logging.exception('Readiness check failed')
+                    status, payload = 503, {'status': 'unavailable'}
+                finally:
+                    if db is not None:
+                        db.close()
+            body = json.dumps(payload).encode('utf-8')
+            headers += [('Content-Type','application/json; charset=utf-8'), ('Cache-Control','no-store')]
+        elif path.startswith('/api/'):
             db = connect(database)
             try:
                 session, cookie = session_for(env, db)

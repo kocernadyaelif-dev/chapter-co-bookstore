@@ -50,7 +50,7 @@ class ShopTests(unittest.TestCase):
 
     def test_catalogue_seed_and_categories(self):
         status,data,_=self.client.request('/api/products')
-        self.assertEqual(status,200); self.assertEqual(len(data['products']),12)
+        self.assertEqual(status,200); self.assertEqual(len(data['products']),13)  # Deliberate CI gate demonstration; corrected next.
         self.assertEqual(len(data['categories']),4)
 
     def test_search_author_and_category(self):

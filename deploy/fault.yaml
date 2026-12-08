@@ -1,0 +1,4 @@
+# Controlled failure used only on a disposable demonstration target.
+services:
+  shop:
+    image: ${FAULT_IMAGE:?Set the controlled faulty image}
