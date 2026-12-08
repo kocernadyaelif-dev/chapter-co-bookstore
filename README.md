@@ -170,6 +170,20 @@ For an existing Chromium installation, the optional `CHROMIUM_EXECUTABLE` enviro
 selects its executable. See [Phase 2 development notes](verification/PHASE2_NOTES.md) for the
 implementation changes, tutor requirements and evidence.
 
+Targeted keyboard verification uses the same optional Playwright installation:
+
+```sh
+npm run test:keyboard
+```
+
+These eight scenarios check Tab and Shift+Tab navigation after cart updates, arrow-key
+quantity changes, rejected edits, item removal and focus during delayed requests.
+They use an isolated temporary database. Results are saved in
+`verification/phase3/keyboard-results.json`. This is a focused keyboard regression
+suite, not a complete accessibility or screen-reader audit. See
+[Phase 3 keyboard review](verification/phase3/README.md) for the defect, changes and
+recorded verification.
+
 To inspect saved order items without printing customer contact details:
 
 ```sh
